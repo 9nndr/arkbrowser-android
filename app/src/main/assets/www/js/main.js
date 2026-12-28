@@ -195,20 +195,25 @@ function renderDownloads(vp) {
 function renderPrivacy(vp) {
   vp.innerHTML = `
     <div class="page-head"><h1>الخصوصية والدرع</h1></div>
-    <div class="row"><span>تفعيل درع حظر المتتبعات والإعلانات</span><input id="p-shield" type="checkbox" ${state.shield ? "checked" : ""} /></div>
+    <div class="row"><span>تفعيل درع حظر المتتبعات والإعلانات</span><button id="p-shield" class="toggle ${state.shield ? "on" : ""}" role="switch" aria-checked="${state.shield}"></button></div>
     <div class="row"><span>مسح الكوكيز والسجل والكاش</span><button id="p-clear" class="btn-danger">مسح الكل</button></div>
   `;
-  vp.querySelector("#p-shield").addEventListener("change", (e) => {
-    state.shield = e.target.checked;
+  vp.querySelector("#p-shield").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    state.shield = !btn.classList.contains("on");
+    btn.classList.toggle("on", state.shield);
+    btn.setAttribute("aria-checked", String(state.shield));
     db.setShield(state.shield);
     applyTheme();
-    toast("تم التحديث");
+    toast(state.shield ? "تم تفعيل الدرع" : "تم إيقاف الدرع");
   });
   vp.querySelector("#p-clear").addEventListener("click", () => {
     db.clearAll();
     toast("تم مسح بيانات التصفح");
   });
 }
+
+const ACCENTS = ["#6366f1", "#22d3ee", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#64748b"];
 
 function renderSettings(vp) {
   const theme = db.kvGet("theme", "dark");
@@ -219,33 +224,51 @@ function renderSettings(vp) {
   const desktop = db.kvGet("desktop", "false") === "true";
   const version = db.appVersion();
 
+  const select = (id, options, current) => `
+    <div class="select-wrap">
+      <select id="${id}">
+        ${options.map(([value, label]) =>
+          `<option value="${esc(value)}" ${String(value) === String(current) ? "selected" : ""}>${esc(label)}</option>`
+        ).join("")}
+      </select>
+    </div>`;
+
   vp.innerHTML = `
     <div class="page-head"><h1>الإعدادات</h1></div>
 
     <div class="section-title">الشكل</div>
-    <div class="row"><span>المظهر</span><select id="s-theme"><option value="dark" ${theme === "dark" ? "selected" : ""}>داكن</option><option value="light" ${theme === "light" ? "selected" : ""}>فاتح</option></select></div>
-    <div class="row"><span>اللون الرئيسي</span><input id="s-accent" type="color" value="${esc(accent)}" /></div>
-    <div class="row"><span>حجم الخط</span><select id="s-zoom">
-      ${["85", "100", "115", "130"].map((z) => `<option value="${z}" ${zoom === z ? "selected" : ""}>${z}%</option>`).join("")}
-    </select></div>
+    <div class="row"><span>المظهر</span>
+      ${select("s-theme", [["dark", "داكن"], ["light", "فاتح"]], theme)}
+    </div>
+    <div class="row col">
+      <span>اللون الرئيسي</span>
+      <div class="swatches">
+        ${ACCENTS.map((c) => `<button class="swatch ${c.toLowerCase() === String(accent).toLowerCase() ? "active" : ""}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}
+      </div>
+    </div>
+    <div class="row"><span>حجم الخط</span>
+      ${select("s-zoom", [["85", "٨٥٪"], ["100", "١٠٠٪"], ["115", "١١٥٪"], ["130", "١٣٠٪"]], zoom)}
+    </div>
 
     <div class="section-title">التصفح</div>
-    <div class="row"><span>محرك البحث</span><select id="s-engine">
-      <option value="duckduckgo" ${engine === "duckduckgo" ? "selected" : ""}>DuckDuckGo</option>
-      <option value="google" ${engine === "google" ? "selected" : ""}>Google</option>
-      <option value="brave" ${engine === "brave" ? "selected" : ""}>Brave</option>
-      <option value="bing" ${engine === "bing" ? "selected" : ""}>Bing</option>
-    </select></div>
-    <div class="row"><span>وضع الكمبيوتر</span><input id="s-desktop" type="checkbox" ${desktop ? "checked" : ""} /></div>
-    <div class="row"><span>اللغة</span><select id="s-lang"><option value="ar" ${lang === "ar" ? "selected" : ""}>العربية</option><option value="en" ${lang === "en" ? "selected" : ""}>English</option></select></div>
+    <div class="row"><span>محرك البحث</span>
+      ${select("s-engine", [["duckduckgo", "DuckDuckGo"], ["google", "Google"], ["brave", "Brave"], ["bing", "Bing"]], engine)}
+    </div>
+    <div class="row"><span>وضع الكمبيوتر</span>
+      <button id="s-desktop" class="toggle ${desktop ? "on" : ""}" role="switch" aria-checked="${desktop}"></button>
+    </div>
+    <div class="row"><span>اللغة</span>
+      ${select("s-lang", [["ar", "العربية"], ["en", "الإنجليزية"]], lang)}
+    </div>
 
     <div class="section-title">البيانات</div>
     <div class="row"><span>مسح الكوكيز والسجل والكاش</span><button id="s-clear" class="btn-danger">مسح</button></div>
     <div class="row"><span>تقرير خطأ للإرسال</span><button id="s-crash" class="btn-primary">عرض</button></div>
 
     <div class="section-title">حول</div>
-    <div class="row"><span>ArkBrowser</span><span class="muted-text">${esc(version)}</span></div>
-    <div class="row"><span>المحرك</span><span class="muted-text">Android WebView</span></div>
+    <div class="row"><span>الاسم</span><span class="muted-text">آرك براوزر</span></div>
+    <div class="row"><span>الإصدار</span><span class="muted-text">${esc(version)}</span></div>
+    <div class="row"><span>المحرك</span><span class="muted-text">محرك أندرويد الداخلي</span></div>
   `;
 
   const bind = (id, key) => vp.querySelector(id).addEventListener("change", (e) => {
@@ -254,7 +277,6 @@ function renderSettings(vp) {
     toast("تم الحفظ");
   });
   bind("#s-theme", "theme");
-  bind("#s-accent", "accent");
   bind("#s-engine", "engine");
   bind("#s-lang", "lang");
 
@@ -264,8 +286,20 @@ function renderSettings(vp) {
     toast("تم الحفظ");
   });
 
-  vp.querySelector("#s-desktop").addEventListener("change", (e) => {
-    state.desktop = e.target.checked;
+  vp.querySelectorAll(".swatch").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      db.kvSet("accent", btn.dataset.color);
+      applyTheme();
+      vp.querySelectorAll(".swatch").forEach((el) => el.classList.toggle("active", el === btn));
+      toast("تم الحفظ");
+    });
+  });
+
+  vp.querySelector("#s-desktop").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    state.desktop = !btn.classList.contains("on");
+    btn.classList.toggle("on", state.desktop);
+    btn.setAttribute("aria-checked", String(state.desktop));
     db.kvSet("desktop", state.desktop);
     db.setDesktopMode(state.desktop);
     toast(state.desktop ? "تم تفعيل وضع الكمبيوتر" : "تم إيقاف وضع الكمبيوتر");
