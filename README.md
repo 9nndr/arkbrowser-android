@@ -1,29 +1,54 @@
-# ArkBrowser Android — Clean-Room Native Android Browser Replica
+# ArkBrowser for Android
 
-نسخة **Android** كاملة ونظيفة (Clean-Room) مستندة إلى نفس البنية والوظائف التي تم تحليلها في **ARKION v0.4.0** (منهج **replica-skill** + تحليل **REA**):
+متصفح أندرويد خفيف بواجهة عربية أصلية، مبني بـ Kotlin و WebView الأصلي مع قاعدة بيانات SQLite محلية.
 
-## المعمارية
-- **المحرك:** Kotlin + Android `WebView` الأصلي (خفيف وسريع مثل WebView2 على ويندوز — بدون إضافات ثقيلة).
-- **قاعدة البيانات المحلية:** SQLite (`ArkDbHelper.kt`) بنفس الجداول الـ 5: `kv`, `history`, `bookmarks`, `downloads`, `favicons`.
-- **درع الخصوصية (Shield):** حظر المتتبعات والإعلانات عبر `shouldInterceptRequest` + تفعيل `DNT`.
-- **واجهة لمسية مخصصة للأندرويد:**
-  - شريط تنقّل سفلي مناسب لليد الواحدة (Thumb Bar).
-  - عارض تبويبات شبكي (Tab Switcher) مع إنشاء/إغلاق/تبديل/تثبيت التبويبات وحفظ الجلسة.
-  - شريط عناوين ذكي (Omnibox) مع محركات البحث (DuckDuckGo / Google / Brave / Bing).
-  - وضع سطح المكتب (Desktop Site Toggle)، التكبير، البحث داخل الصفحة (`findAllAsync`)، ودعم التنزيلات عبر `DownloadManager`.
-  - صفحة بداية سريعة (Speed Dial)، المفضلة، السجل، التنزيلات، الخصوصية، الإعدادات.
-  - الوضع الداكن/الفاتح، منتقي اللون الرئيسي، ودعم 7 لغات تشمل **العربية (RTL)**.
+A lightweight Android browser: a Kotlin + native WebView shell with a bundled Arabic-first UI and a local SQLite store.
 
-## بناء ملف APK للأندرويد
+---
 
-### الطريقة 1: عبر GitHub Actions (موصى بها — بدون تثبيت Android Studio)
-1. ارفع محتويات مجلد `android-app/` إلى مستودع GitHub جديد.
-2. افتح تبويب **Actions** وشغّل **Build Android APK (ArkBrowser)**.
-3. حمّل ملف `ArkBrowser-debug.apk` مباشرة من Artifacts.
+## المزايا
 
-### الطريقة 2: عبر Android Studio أو سطر الأوامر
-افتح مجلد `android-app/` داخل Android Studio واضغط **Build → Build APK(s)**، أو:
+- **واجهة عربية بالكامل (RTL)**: لا نصوص إنجليزية في الواجهة، ولا إيموجي — كل الأيقونات SVG.
+- **تبويبات متعددة** كل تبويب WebView مستقل، مع عارض تبويبات شبكي وحفظ الجلسة.
+- **شريط تنقّل سفلي** في متناول الإبهام: رجوع، تقدّم، الرئيسية، التبويبات، القائمة.
+- **شريط عنوان** يميّز بين الروابط والبحث (DuckDuckGo / Google / Brave / Bing).
+- **درع خصوصية حقيقي**: يحجب طلبات المتتبعات والشبكات الإعلانية على مستوى `shouldInterceptRequest`.
+- **وضع الكمبيوتر** (تبديل User-Agent)، **حجم الخط**، **البحث داخل الصفحة** (`findAllAsync`).
+- **التنزيلات** عبر `DownloadManager` مع تسجيلها في قاعدة البيانات.
+- **صفحات داخلية**: الرئيسية (ساعة + اختصارات + بحث)، السجل، المفضلة، التنزيلات، الخصوصية، الإعدادات.
+- **مظهر داكن/فاتح** ولون أساسي قابل للتغيير.
+- **مُبلّغ أخطاء**: أي انهيار يُحفظ في ملف، ويظهر تنبيه عند التشغيل التالي بزر «نسخ التقرير»، وكذلك صفحة «تقرير خطأ» في الإعدادات.
+- **زر الرجوع**: يرجع داخل الصفحة أولًا، ثم للصفحة الداخلية، ويخرج من التطبيق فقط من الرئيسية.
+
+## البناء
+
 ```bash
-gradle assembleDebug
+# محليًا
+gradle assembleRelease
+
+# أو عبر GitHub Actions: كل push إلى main يبني APK موقّع، ووسم v* ينشره
 ```
-الناتج: `app/build/outputs/apk/debug/app-debug.apk`
+
+### التوقيع
+المفتاح (RSA 2048، صلاحية 30 سنة) محفوظ في GitHub Secrets لهذا المستودع
+(`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`)،
+ونسخة احتياطية في المستودع الخاص `9nndr/arkbrowser-android-signing`.
+كل بناء قادم بنفس المفتاح، فالتحديثات تُثبّت فوق القديم بدون حذف.
+
+## البنية
+
+```
+app/src/main/
+  java/com/arkbrowser/android/
+    MainActivity.kt     WebView لكل تبويب، التنزيلات، شريط الرجوع، جسر JS
+    ArkApp.kt           مُلتقط الانهيارات وحفظ التقرير
+    ArkDbHelper.kt      SQLite (kv, history, bookmarks, downloads, favicons)
+    PrivacyShield.kt    قائمة حجب المتتبعات
+  assets/www/           واجهة التطبيق (HTML + CSS + JS بدون أدوات بناء)
+  res/                  الأيقونات (كرة أرضية، adaptive icon) والنصوص العربية
+```
+
+## ملاحظات صريحة
+
+- الواجهة داخل `assets/www` تعمل أيضًا في متصفح عادي للمعاينة، لكن صفحات الويب الحقيقية تُفتح بمحرك WebView الأصلي فقط داخل التطبيق.
+- الحجب يعتمد على قائمة نطاقات معروفة، وليس على محرك قوائم كامل.
