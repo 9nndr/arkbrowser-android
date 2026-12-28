@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ArkBrowser</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="mobile-app">
+    <!-- Top Omnibox Bar (56dp) -->
+    <header class="top-bar">
+      <button id="btn-shield" class="icon-btn shield active" title="Shield">🛡</button>
+      <form id="omnibox-form" class="omnibox" autocomplete="off">
+        <input id="omnibox-input" type="text" placeholder="ابحث أو أدخل عنوان الموقع..." inputmode="url" />
+        <button id="btn-bookmark" type="button" class="icon-btn" title="Bookmark">☆</button>
+      </form>
+      <button id="btn-reload" class="icon-btn" title="Reload">↻</button>
+    </header>
+
+    <!-- Main Scrollable Internal Content -->
+    <main id="viewport" class="viewport"></main>
+
+    <!-- Find in page bar -->
+    <div id="find-sheet" class="sheet hidden">
+      <div class="sheet-row">
+        <input id="find-input" type="text" placeholder="ابحث داخل الصفحة..." />
+        <button id="find-go" class="btn-primary">بحث</button>
+        <button id="find-close" class="icon-btn">✕</button>
+      </div>
+    </div>
+
+    <!-- Tab Switcher Sheet -->
+    <div id="tabs-sheet" class="overlay-sheet hidden">
+      <div class="sheet-head">
+        <h2>التبويبات</h2>
+        <div style="display:flex;gap:8px">
+          <button id="btn-new-tab-sheet" class="btn-primary">＋ تبويب</button>
+          <button id="btn-close-tabs-sheet" class="icon-btn">✕</button>
+        </div>
+      </div>
+      <div id="tabs-grid" class="tabs-grid"></div>
+    </div>
+
+    <!-- Quick Menu Sheet -->
+    <div id="menu-sheet" class="overlay-sheet hidden">
+      <div class="sheet-head">
+        <h2>القائمة</h2>
+        <button id="btn-close-menu" class="icon-btn">✕</button>
+      </div>
+      <div class="menu-grid">
+        <button class="menu-tile" data-page="ark://home">⌂<span>الرئيسية</span></button>
+        <button class="menu-tile" data-page="ark://bookmarks">★<span>المفضلة</span></button>
+        <button class="menu-tile" data-page="ark://history">🕘<span>السجل</span></button>
+        <button class="menu-tile" data-page="ark://downloads">↓<span>التنزيلات</span></button>
+        <button class="menu-tile" data-page="ark://privacy">🛡<span>الخصوصية</span></button>
+        <button class="menu-tile" data-page="ark://settings">⚙<span>الإعدادات</span></button>
+        <button id="menu-desktop" class="menu-tile">🖥<span>وضع الكمبيوتر</span></button>
+        <button id="menu-find" class="menu-tile">🔍<span>بحث بالصفحة</span></button>
+      </div>
+    </div>
+
+    <!-- Bottom Thumb Bar (58dp) -->
+    <nav class="bottom-bar">
+      <button id="btn-back" class="icon-btn" title="Back">←</button>
+      <button id="btn-forward" class="icon-btn" title="Forward">→</button>
+      <button id="btn-home" class="icon-btn" title="Home">⌂</button>
+      <button id="btn-tabs" class="tab-counter-btn" title="Tabs"><span id="tab-count">1</span></button>
+      <button id="btn-menu" class="icon-btn" title="Menu">⋮</button>
+    </nav>
+
+    <div id="toast-root" class="toast-root"></div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
