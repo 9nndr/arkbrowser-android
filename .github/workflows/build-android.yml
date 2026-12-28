@@ -52,6 +52,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/release/*.apk "ArkBrowser-${GITHUB_REF_NAME#v}.apk"
-          gh release create "${GITHUB_REF_NAME}" --title "ArkBrowser ${GITHUB_REF_NAME#v}" \
-            --notes "ArkBrowser for Android (signed release)." "ArkBrowser-${GITHUB_REF_NAME#v}.apk"
+          TAG="${GITHUB_REF_NAME}"
+          FILE="ArkBrowser-${TAG#v}.apk"
+          cp app/build/outputs/apk/release/*.apk "$FILE"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" --title "ArkBrowser ${TAG#v}" \
+              --notes "ArkBrowser for Android (signed release)." "$FILE"
+          fi
