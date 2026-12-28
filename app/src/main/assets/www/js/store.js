@@ -118,4 +118,18 @@ export const db = {
   setZoom(pct) { native()?.setZoom(pct); },
   setShield(enabled) { native()?.setShield(Boolean(enabled)); },
   setDesktopMode(enabled) { native()?.setDesktopMode(Boolean(enabled)); },
+  setAtHome(flag) { native()?.setAtHome(Boolean(flag)); },
+  lastCrash() {
+    const n = native();
+    return n ? (n.lastCrash() || "") : (localStorage.getItem("ark_last_crash") || "");
+  },
+  copyText(text) {
+    const n = native();
+    if (n) return n.copyText(String(text));
+    try { navigator.clipboard?.writeText(String(text)); } catch (_) {}
+  },
+  appVersion() {
+    const n = native();
+    return n ? (n.appVersion() || "") : "0.4.0";
+  },
 };

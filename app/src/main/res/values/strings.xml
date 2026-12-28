@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">آرك براوزر</string>
+    <string name="download_started">بدأ تنزيل %1$s</string>
+    <string name="download_failed">تعذّر بدء التنزيل</string>
+    <string name="crash_title">التطبيق قفل مرة واحدة</string>
+    <string name="crash_message">فيه تقرير خطأ محفوظ. تحب تنسخه وتبعتهولنا عشان نصلّح المشكلة؟</string>
+    <string name="crash_copy">نسخ التقرير</string>
+    <string name="crash_copied">تم نسخ التقرير</string>
+    <string name="crash_later">لاحقًا</string>
+</resources>

@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private var shieldEnabled = true
     private var topInsetPx = 0
     private var bottomInsetPx = 0
+    private var shellAtHome = true
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,11 +68,15 @@ class MainActivity : AppCompatActivity() {
                 val active = activeTabLabel?.let { tabViews[it] }
                 if (active != null && contentContainer.visibility == View.VISIBLE && active.canGoBack()) {
                     active.goBack()
+                } else if (shellAtHome) {
+                    finish()
                 } else {
                     shellWebView.evaluateJavascript("window.arkHandleBack && window.arkHandleBack()", null)
                 }
             }
         })
+
+        promptLastCrashIfAny()
 
         intent?.dataString?.let { incoming ->
             if (incoming.startsWith("http://") || incoming.startsWith("https://")) {
@@ -83,6 +88,22 @@ class MainActivity : AppCompatActivity() {
                 }, 600)
             }
         }
+    }
+
+    private fun promptLastCrashIfAny() {
+        val crash = ArkApp.readCrash(this)
+        if (crash.isBlank()) return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.crash_title))
+            .setMessage(getString(R.string.crash_message))
+            .setPositiveButton(getString(R.string.crash_copy)) { _, _ ->
+                ArkApp.copy(this, crash)
+                Toast.makeText(this, getString(R.string.crash_copied), Toast.LENGTH_SHORT).show()
+                ArkApp.clearCrash(this)
+            }
+            .setNegativeButton(getString(R.string.crash_later)) { _, _ -> }
+            .setCancelable(true)
+            .show()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -143,9 +164,9 @@ class MainActivity : AppCompatActivity() {
                             val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                             dm.enqueue(req)
                             db.downloadAdd(dlUrl, filename, "started", contentLength)
-                            Toast.makeText(this@MainActivity, "Downloading: $filename", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, getString(R.string.download_started, filename), Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
-                            Toast.makeText(this@MainActivity, "Download error", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, getString(R.string.download_failed), Toast.LENGTH_SHORT).show()
                         }
                     }
                     contentContainer.addView(
@@ -163,6 +184,10 @@ class MainActivity : AppCompatActivity() {
             contentContainer.visibility = View.VISIBLE
             if (wv.url != url) wv.loadUrl(url)
         }
+    }
+
+    fun setShellAtHome(flag: Boolean) {
+        shellAtHome = flag
     }
 
     fun hideWebViews() {
@@ -271,4 +296,8 @@ class ArkBridge(private val activity: MainActivity) {
     @JavascriptInterface fun setZoom(percent: Int) = activity.setZoom(percent)
     @JavascriptInterface fun setShield(enabled: Boolean) = activity.setShield(enabled)
     @JavascriptInterface fun setDesktopMode(enabled: Boolean) = activity.setDesktopMode(enabled)
+    @JavascriptInterface fun setAtHome(flag: Boolean) { activity.setShellAtHome(flag) }
+    @JavascriptInterface fun lastCrash(): String = ArkApp.readCrash(activity)
+    @JavascriptInterface fun copyText(text: String) { ArkApp.copy(activity, text) }
+    @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
 }

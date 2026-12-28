@@ -16,6 +16,8 @@ const state = {
   shield: true,
 };
 
+const KIND_LABEL = { speeddial: "اختصار", bar: "شريط المفضلة", bookmark: "مفضلة" };
+const STATE_LABEL = { started: "جارٍ", downloading: "جارٍ", done: "مكتمل", failed: "فشل" };
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const isInternal = (u) => !u || u.startsWith("ark://");
 const letter = (u) => {
@@ -67,6 +69,7 @@ function applyTheme() {
 function renderViewport() {
   const tab = activeTab();
   if (!tab) return;
+  db.setAtHome(isInternal(tab.url));
   document.getElementById("omnibox-input").value = tab.url === "ark://home" ? "" : tab.url;
   const vp = document.getElementById("viewport");
 
@@ -85,6 +88,7 @@ function renderViewport() {
   if (tab.url === "ark://downloads") return renderDownloads(vp);
   if (tab.url === "ark://privacy") return renderPrivacy(vp);
   if (tab.url === "ark://settings") return renderSettings(vp);
+  if (tab.url === "ark://crash") return renderCrash(vp);
   renderHome(vp);
 }
 
@@ -92,8 +96,12 @@ function renderHome(vp) {
   const now = new Date();
   const tiles = db.bookmarksList("speeddial");
   vp.innerHTML = `
-    <div class="home-clock">${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
-    <div class="home-date">${now.toLocaleDateString()}</div>
+    <div class="home-clock">${now.toLocaleTimeString(db.kvGet("lang", "ar") === "ar" ? "ar-EG" : [], { hour: "2-digit", minute: "2-digit" })}</div>
+    <div class="home-date">${now.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" })}</div>
+    <form id="home-form" class="home-search">
+      <input id="home-input" type="text" placeholder="ابحث أو اكتب عنوان الموقع" inputmode="search" />
+      <button class="btn-primary" type="submit">بحث</button>
+    </form>
     <div class="speed-grid">
       ${tiles.map((b) => `
         <button class="speed-card" data-url="${esc(b.url)}">
@@ -104,6 +112,11 @@ function renderHome(vp) {
     </div>
   `;
   vp.querySelectorAll(".speed-card").forEach((el) => el.addEventListener("click", () => navigate(el.dataset.url)));
+  vp.querySelector("#home-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const value = vp.querySelector("#home-input").value.trim();
+    if (value) navigate(value);
+  });
 }
 
 function renderHistory(vp) {
@@ -115,7 +128,7 @@ function renderHistory(vp) {
           <div class="row-title">${esc(i.title)}</div>
           <div class="row-sub">${esc(i.url)}</div>
         </div>
-        <button class="btn-danger" data-del="${i.id}">✕</button>
+        <button class="btn-danger" data-del="${i.id}">حذف</button>
       </div>
     `).join("") : `<div class="empty">لا يوجد سجل تصفح بعد</div>`;
     vp.querySelectorAll(".row-main").forEach((el) => el.addEventListener("click", () => navigate(el.dataset.url)));
@@ -137,9 +150,9 @@ function renderBookmarks(vp) {
       <div class="row">
         <div class="row-main" data-url="${esc(b.url)}">
           <div class="row-title">${esc(b.title)}</div>
-          <div class="row-sub">${esc(b.url)} · ${esc(b.kind)}</div>
+          <div class="row-sub">${esc(b.url)} · ${esc(KIND_LABEL[b.kind] || b.kind)}</div>
         </div>
-        <button class="btn-danger" data-del="${b.id}">✕</button>
+        <button class="btn-danger" data-del="${b.id}">حذف</button>
       </div>
     `).join("") : `<div class="empty">لا توجد إشارات مرجعية</div>`;
     vp.querySelectorAll(".row-main").forEach((el) => el.addEventListener("click", () => navigate(el.dataset.url)));
@@ -171,7 +184,10 @@ function renderDownloads(vp) {
   const items = db.downloadsList();
   vp.innerHTML = `
     <div class="page-head"><h1>التنزيلات</h1><button id="d-clear" class="btn-danger">مسح</button></div>
-    ${items.length ? items.map((d) => `<div class="row"><div class="row-main"><div class="row-title">${esc(d.path)}</div><div class="row-sub">${esc(d.url)} · ${esc(d.state)}</div></div></div>`).join("") : `<div class="empty">لا توجد تنزيلات</div>`}
+    ${items.length ? items.map((d) => {
+      const name = String(d.path || "").split("/").pop() || d.url;
+      return `<div class="row"><div class="row-main"><div class="row-title">${esc(name)}</div><div class="row-sub">${esc(STATE_LABEL[d.state] || d.state)} · ${esc(d.url)}</div></div></div>`;
+    }).join("") : `<div class="empty">لا توجد تنزيلات بعد</div>`}
   `;
   vp.querySelector("#d-clear").addEventListener("click", () => { db.downloadsClear(); renderDownloads(vp); });
 }
@@ -199,13 +215,39 @@ function renderSettings(vp) {
   const accent = db.kvGet("accent", "#6366f1");
   const lang = db.kvGet("lang", "ar");
   const engine = db.kvGet("engine", "duckduckgo");
+  const zoom = db.kvGet("zoom", "100");
+  const desktop = db.kvGet("desktop", "false") === "true";
+  const version = db.appVersion();
+
   vp.innerHTML = `
     <div class="page-head"><h1>الإعدادات</h1></div>
+
+    <div class="section-title">الشكل</div>
     <div class="row"><span>المظهر</span><select id="s-theme"><option value="dark" ${theme === "dark" ? "selected" : ""}>داكن</option><option value="light" ${theme === "light" ? "selected" : ""}>فاتح</option></select></div>
     <div class="row"><span>اللون الرئيسي</span><input id="s-accent" type="color" value="${esc(accent)}" /></div>
-    <div class="row"><span>اللغة</span><select id="s-lang"><option value="ar" ${lang === "ar" ? "selected" : ""}>العربية (RTL)</option><option value="en" ${lang === "en" ? "selected" : ""}>English</option></select></div>
-    <div class="row"><span>محرك البحث</span><select id="s-engine"><option value="duckduckgo" ${engine === "duckduckgo" ? "selected" : ""}>DuckDuckGo</option><option value="google" ${engine === "google" ? "selected" : ""}>Google</option><option value="brave" ${engine === "brave" ? "selected" : ""}>Brave</option><option value="bing" ${engine === "bing" ? "selected" : ""}>Bing</option></select></div>
+    <div class="row"><span>حجم الخط</span><select id="s-zoom">
+      ${["85", "100", "115", "130"].map((z) => `<option value="${z}" ${zoom === z ? "selected" : ""}>${z}%</option>`).join("")}
+    </select></div>
+
+    <div class="section-title">التصفح</div>
+    <div class="row"><span>محرك البحث</span><select id="s-engine">
+      <option value="duckduckgo" ${engine === "duckduckgo" ? "selected" : ""}>DuckDuckGo</option>
+      <option value="google" ${engine === "google" ? "selected" : ""}>Google</option>
+      <option value="brave" ${engine === "brave" ? "selected" : ""}>Brave</option>
+      <option value="bing" ${engine === "bing" ? "selected" : ""}>Bing</option>
+    </select></div>
+    <div class="row"><span>وضع الكمبيوتر</span><input id="s-desktop" type="checkbox" ${desktop ? "checked" : ""} /></div>
+    <div class="row"><span>اللغة</span><select id="s-lang"><option value="ar" ${lang === "ar" ? "selected" : ""}>العربية</option><option value="en" ${lang === "en" ? "selected" : ""}>English</option></select></div>
+
+    <div class="section-title">البيانات</div>
+    <div class="row"><span>مسح الكوكيز والسجل والكاش</span><button id="s-clear" class="btn-danger">مسح</button></div>
+    <div class="row"><span>تقرير خطأ للإرسال</span><button id="s-crash" class="btn-primary">عرض</button></div>
+
+    <div class="section-title">حول</div>
+    <div class="row"><span>ArkBrowser</span><span class="muted-text">${esc(version)}</span></div>
+    <div class="row"><span>المحرك</span><span class="muted-text">Android WebView</span></div>
   `;
+
   const bind = (id, key) => vp.querySelector(id).addEventListener("change", (e) => {
     db.kvSet(key, e.target.value);
     applyTheme();
@@ -213,8 +255,51 @@ function renderSettings(vp) {
   });
   bind("#s-theme", "theme");
   bind("#s-accent", "accent");
-  bind("#s-lang", "lang");
   bind("#s-engine", "engine");
+  bind("#s-lang", "lang");
+
+  vp.querySelector("#s-zoom").addEventListener("change", (e) => {
+    db.kvSet("zoom", e.target.value);
+    db.setZoom(Number(e.target.value));
+    toast("تم الحفظ");
+  });
+
+  vp.querySelector("#s-desktop").addEventListener("change", (e) => {
+    state.desktop = e.target.checked;
+    db.kvSet("desktop", state.desktop);
+    db.setDesktopMode(state.desktop);
+    toast(state.desktop ? "تم تفعيل وضع الكمبيوتر" : "تم إيقاف وضع الكمبيوتر");
+  });
+
+  vp.querySelector("#s-clear").addEventListener("click", () => {
+    db.clearAll();
+    toast("تم مسح بيانات التصفح");
+  });
+
+  vp.querySelector("#s-crash").addEventListener("click", () => navigate("ark://crash"));
+}
+
+function renderCrash(vp) {
+  const text = db.lastCrash() || "";
+  vp.innerHTML = `
+    <div class="page-head"><h1>تقرير الخطأ</h1></div>
+    ${
+      text
+        ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:10px">
+             <div class="row-sub">انسخ النص ده وابعتهولنا عشان نعرف المشكلة فين.</div>
+             <pre id="crash-text" class="crash-box">${esc(text)}</pre>
+             <button id="crash-copy" class="btn-primary">نسخ التقرير</button>
+           </div>`
+        : `<div class="empty">مفيش أخطاء مسجلة.</div>`
+    }
+  `;
+  const copyBtn = vp.querySelector("#crash-copy");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", () => {
+      db.copyText(vp.querySelector("#crash-text").textContent || "");
+      toast("تم نسخ التقرير");
+    });
+  }
 }
 
 function renderTabsSheet() {
@@ -223,7 +308,7 @@ function renderTabsSheet() {
     <div class="tab-card ${t.id === state.activeId ? "active" : ""}" data-id="${t.id}">
       <div class="tab-card-top">
         <div class="tab-card-title">${esc(t.title)}</div>
-        <button class="icon-btn" data-close="${t.id}" style="width:26px;height:26px;font-size:14px">✕</button>
+        <button class="icon-btn" data-close="${t.id}" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="tab-card-url">${esc(t.url)}</div>
     </div>
